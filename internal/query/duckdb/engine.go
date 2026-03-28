@@ -320,9 +320,19 @@ func (e *Engine) getAdjustedDaily(ctx context.Context, tsCodes []string, startDa
 			AND d.trade_date <= ?
 			ORDER BY d.ts_code, d.trade_date
 		`, strings.Join(placeholders, ","))
+		return e.Query(ctx, sql, args...)
 	}
 
-	return e.Query(ctx, sql, append(args, args...))
+	// 前复权 SQL 含两处 ts_code IN (?)，占位符顺序为：第一组代码、第二组代码、起止日期
+	argsQFQ := make([]any, 0, 2*len(tsCodes)+2)
+	for _, c := range tsCodes {
+		argsQFQ = append(argsQFQ, c)
+	}
+	for _, c := range tsCodes {
+		argsQFQ = append(argsQFQ, c)
+	}
+	argsQFQ = append(argsQFQ, startDate, endDate)
+	return e.Query(ctx, sql, argsQFQ...)
 }
 
 func (e *Engine) GetAdjFactor(ctx context.Context, tsCode, startDate, endDate string) (*frame.DataFrame, error) {
